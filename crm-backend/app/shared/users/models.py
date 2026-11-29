@@ -16,19 +16,37 @@ USER_TYPES = ("admin", "org_admin", "manager", "staff")
 #     name: Mapped[str] = mapped_column(String(150), unique=True)
 #     code: Mapped[str] = mapped_column(String(40), unique=True)
 #     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+# 
 class Organization(Base, TimestampMixin):
     __tablename__ = "organizations"
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(
+        String(150),
+        unique=True,
+        nullable=False
+    )
 
-    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(
+        String(40),
+        unique=True,
+        nullable=False
+    )
 
-    address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    address: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True
+    )
 
     gst_number: Mapped[str | None] = mapped_column(
         String(15),
+        unique=True,
+        nullable=True
+    )
+
+    pan_number: Mapped[str | None] = mapped_column(
+        String(10),
         unique=True,
         nullable=True
     )
@@ -44,7 +62,6 @@ class Organization(Base, TimestampMixin):
         default=True,
         nullable=False
     )
-
 
 class Department(Base, TimestampMixin):
     __tablename__ = "departments"
