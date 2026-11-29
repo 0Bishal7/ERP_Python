@@ -20,10 +20,13 @@ _SALES = [
     "crm.quote.view", "crm.quote.create", "crm.quote.update",
     "crm.order.view", "crm.report.view", "crm.master.view",
 ]
+_LEAD_CREATOR = ["crm.lead.view", "crm.lead.create", "crm.lead.update"]
+
 
 DEFAULT_ROLES: dict[str, tuple[str, list[str]]] = {
     "Sales Staff": ("Leads, contacts, deals and quotes", _SALES),
     "Tender Staff": ("Tender-sourced leads, deals and quotes", _SALES),
+    "Lead Creator": ("Create leads and view the lead pipeline", _LEAD_CREATOR),
     "Purchase Staff": (
         "Fills rates on quotes",
         ["crm.customer.view", "crm.contact.view", "crm.quote.view", "crm.quote.fill_rate",

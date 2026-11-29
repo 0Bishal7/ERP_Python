@@ -1,18 +1,93 @@
-"""CRM module placeholder. Shows how a business module plugs into the shared core.
+import uuid
 
-Real endpoints (leads, quotes, ...) will follow the same two lines:
-    p: Principal = Depends(require("crm.lead.view"))          # who may call it
-    stmt = apply_scope(select(Lead), Lead.owner_id, p)        # which rows they see
-"""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.shared.auth.dependencies import require
+from app.core.database import get_db
+from app.core.errors import api_error
+from app.core.schemas import Page
+from app.shared.audit import service as audit
+from app.shared.auth.dependencies import client_ip, require
 from app.shared.auth.principal import Principal
-from app.shared.rbac.scope import scope_for
+from app.shared.rbac.scope import apply_scope, scope_for
+from app.shared.users.models import User
+from .models import Lead
+from .schemas import LeadCreate, LeadOut, LeadUpdate
 
 router = APIRouter(prefix="/crm", tags=["crm"])
 
 
 @router.get("/ping")
-async def ping(p: Principal = Depends(require("crm.lead.view"))):
+async def crm_ping(p: Principal = Depends(require("crm.lead.view"))):
     return {"module": "crm", "user": p.user.email, "scope": scope_for(p)}
+
+
+async def _lead_or_404(db: AsyncSession, lead_id: uuid.UUID, p: Principal) -> Lead:
+    stmt = apply_scope(select(Lead), Lead.owner_id, p).where(Lead.id == lead_id)
+    lead = await db.scalar(stmt)
+    if lead is None:
+        raise api_error(404, "lead_not_found", "Lead not found")
+    return lead
+
+
+def _check_owner_scope(owner: User, actor: Principal) -> None:
+    if actor.is_admin:
+        return
+    if actor.user.user_type == "manager":
+        if owner.id != actor.user.id and owner.manager_id != actor.user.id:
+            raise api_error(403, "lead_assign_out_of_scope", "You can only assign leads within your team")
+    elif owner.id != actor.user.id:
+        raise api_error(403, "lead_assign_out_of_scope", "You can only assign leads to yourself")
+
+
+@router.get("/leads", response_model=Page[LeadOut])
+async def list_leads(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    q: str | None = Query(None, max_length=150),
+    status: str | None = Query(None, max_length=30),
+    p: Principal = Depends(require("crm.lead.view")),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = apply_scope(select(Lead), Lead.owner_id, p)
+    count = apply_scope(select(func.count()).select_from(Lead), Lead.owner_id, p)
+    if q and q.strip():
+        needle = f"%{q.strip().lower()}%"
+        match = or_(
+            func.lower(Lead.company_name).like(needle),
+            func.lower(Lead.contact_name).like(needle),
+            func.lower(Lead.email).like(needle),
+        )
+        stmt, count = stmt.where(match), count.where(match)
+    if status:
+        stmt, count = stmt.where(Lead.status == status), count.where(Lead.status == status)
+    total = await db.scalar(count) or 0
+    rows = (await db.scalars(stmt.order_by(Lead.updated_at.desc()).offset((page - 1) * page_size).limit(page_size))).unique().all()
+    return Page(items=[LeadOut.from_lead(lead) for lead in rows], total=total, page=page, page_size=page_size)
+
+
+@router.post("/leads", response_model=LeadOut, status_code=201)
+async def create_lead(
+    body: LeadCreate,
+    request: Request,
+    p: Principal = Depends(require("crm.lead.create")),
+    db: AsyncSession = Depends(get_db),
+):
+    owner_id = body.owner_id or p.user.id
+    if owner_id != p.user.id and not p.can("crm.lead.assign"):
+        raise api_error(403, "lead_assign_forbidden", "You do not have permission to assign leads")
+    owner = await db.get(User, owner_id)
+    if owner is None or not owner.is_active:
+        raise api_error(400, "lead_owner_not_found", "Lead owner is not an active user")
+    if not p.is_admin and owner.organization_id != p.user.organization_id:
+        raise api_error(400, "lead_owner_not_found", "Lead owner is not in your organization")
+    _check_owner_scope(owner, p)
+
+    fields = body.model_dump(exclude={"owner_id"})
+    fields["company_name"] = fields["company_name"].strip()
+    fields["contact_name"] = fields["contact_name"].strip()
+    if not fields["company_name"] or not fields["contact_name"]:
+        raise api_error(422, "invalid_lead", "Company name and contact name cannot be empty")
+    if fields.get("email"):
+        fields["email"] = str(fields["email"]).stri

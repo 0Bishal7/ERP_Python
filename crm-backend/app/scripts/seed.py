@@ -49,6 +49,15 @@ async def seed_all(
         if name not in role_names:
             db.add(Role(name=name, description=description, is_system=True,
                         permissions=[perms[c] for c in codes]))
+    # Keep the standard broad sales bundles from granting lead creation implicitly.
+    # Admins grant that action through the dedicated Lead Creator role (or another
+    # explicitly configured role) to the users who should have it.
+    standard_sales_roles = (await db.scalars(
+        select(Role).where(Role.name.in_(["Sales Staff", "Tender Staff"]))
+    )).all()
+    for role in standard_sales_roles:
+        role.permissions = [permission for permission in role.permissions
+                            if permission.code != "crm.lead.create"]
 
     # 4) first admin
     has_admin = await db.scalar(select(User.id).where(User.user_type == "admin").limit(1))
