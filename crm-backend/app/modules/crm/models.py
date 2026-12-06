@@ -40,10 +40,10 @@
 
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, String, Text, Uuid, Date, Numeric, Boolean
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.base import Base, TimestampMixin, uuid_pk
@@ -128,3 +128,64 @@ class Lead(Base, TimestampMixin):
     enquiry_units: Mapped[str | None] = mapped_column(String(20), nullable=True, default="MT")
     total_enquiry_qty: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
     tolerance_qty: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
+
+class Deal(Base, TimestampMixin):
+    """Represents a potential revenue opportunity in the sales pipeline."""
+
+    __tablename__ = "crm_deals"
+    __table_args__ = (Index("ix_crm_deals_org_stage", "organization_id", "stage"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    
+    # --- Deal Information (Based on Screenshot) ---
+    deal_name: Mapped[str] = mapped_column(String(255), index=True)
+    contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    group: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    customer_level: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    
+    # Financial Identifiers
+    gstin: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    pan: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    
+    # Contact & Communication
+    contact_number: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    gupshup_whatsapp_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    
+    # Pipeline & Sales Data
+    stage: Mapped[str] = mapped_column(String(50), default="Enquiry", index=True) # e.g., Enquiry, Qualified, Proposal
+    pipeline: Mapped[str | None] = mapped_column(String(100), nullable=True, default="Standard (Standard)")
+    payment_terms: Mapped[str | None] = mapped_column(String(100), nullable=True, default="Immediate Pay")
+    order_won_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
+    
+    # Inventory / Order Specifics
+    quantity_tolerance: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
+    leads_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    
+    # --- Follow Up ---
+    next_follow_up_date_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    next_follow_up_remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lead_receive_date_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    # --- Payment Tracker ---
+    total_payments_received: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True, default=0.00)
+
+    # --- Relationships ---
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_by_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    
+    # Optional: Link back to Lead if this Deal was converted from a Lead
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("crm_leads.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # Relations
+    owner = relationship("User", foreign_keys=[owner_id], lazy="joined")
+    lead = relationship("Lead", foreign_keys=[lead_id], lazy="joined")

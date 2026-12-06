@@ -79,6 +79,98 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 LeadStatus = Literal["New", "Contacted", "Qualified", "Unqualified"]
 
+DealStage = Literal["Enquiry", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
+
+
+class DealFields(BaseModel):
+    # --- Deal Information ---
+    deal_name: str = Field(min_length=2, max_length=255)
+    contact_name: str | None = Field(default=None, max_length=150)
+    group: str | None = Field(default=None, max_length=100)
+    customer_level: str | None = Field(default=None, max_length=60)
+
+    # --- Financial Identifiers ---
+    gstin: str | None = Field(default=None, max_length=50)
+    pan: str | None = Field(default=None, max_length=20)
+
+    # --- Contact & Communication ---
+    contact_number: str | None = Field(default=None, max_length=40)
+    gupshup_whatsapp_opt_in: bool = False
+
+    # --- Pipeline & Sales Data ---
+    stage: DealStage = "Enquiry"
+    pipeline: str | None = Field(default="Standard (Standard)", max_length=100)
+    payment_terms: str | None = Field(default="Immediate Pay", max_length=100)
+    order_won_date: datetime | None = None
+    amount: Decimal | None = Field(default=None, ge=0)
+
+    # --- Inventory / Order Specifics ---
+    quantity_tolerance: Decimal | None = Field(default=None, ge=0)
+    leads_subject: str | None = Field(default=None, max_length=255)
+
+    # --- Follow Up ---
+    next_follow_up_date_time: datetime | None = None
+    next_follow_up_remark: str | None = Field(default=None, max_length=5000)
+    lead_receive_date_time: datetime | None = None
+
+    # --- Payment Tracker ---
+    total_payments_received: Decimal | None = Field(default=Decimal("0.00"), ge=0)
+
+
+class DealCreate(DealFields):
+    owner_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+
+
+class DealUpdate(BaseModel):
+    deal_name: str | None = Field(default=None, min_length=2, max_length=255)
+    contact_name: str | None = Field(default=None, max_length=150)
+    group: str | None = Field(default=None, max_length=100)
+    customer_level: str | None = Field(default=None, max_length=60)
+    gstin: str | None = Field(default=None, max_length=50)
+    pan: str | None = Field(default=None, max_length=20)
+    contact_number: str | None = Field(default=None, max_length=40)
+    gupshup_whatsapp_opt_in: bool | None = None
+    stage: DealStage | None = None
+    pipeline: str | None = Field(default=None, max_length=100)
+    payment_terms: str | None = Field(default=None, max_length=100)
+    order_won_date: datetime | None = None
+    amount: Decimal | None = Field(default=None, ge=0)
+    quantity_tolerance: Decimal | None = Field(default=None, ge=0)
+    leads_subject: str | None = Field(default=None, max_length=255)
+    next_follow_up_date_time: datetime | None = None
+    next_follow_up_remark: str | None = Field(default=None, max_length=5000)
+    lead_receive_date_time: datetime | None = None
+    total_payments_received: Decimal | None = Field(default=None, ge=0)
+    owner_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+
+
+class DealOut(DealFields):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    organization_id: uuid.UUID | None
+    owner_id: uuid.UUID
+    owner_name: str
+    created_by_id: uuid.UUID
+    lead_id: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_deal(cls, deal):
+        return cls.model_validate({
+            **{key: getattr(deal, key) for key in DealFields.model_fields},
+            "id": deal.id,
+            "organization_id": deal.organization_id,
+            "owner_id": deal.owner_id,
+            "owner_name": deal.owner.full_name,
+            "created_by_id": deal.created_by_id,
+            "lead_id": deal.lead_id,
+            "created_at": deal.created_at,
+            "updated_at": deal.updated_at,
+        })
+
 
 class DeliveryInfoFields(BaseModel):
     delivery_country: str | None = Field(default="India", max_length=100)

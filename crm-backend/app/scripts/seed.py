@@ -21,6 +21,16 @@ from app.shared.rbac.registry import PERMISSIONS, module_of
 from app.shared.users.models import Department, User
 
 
+# --- Deal Permissions (add these codes to app/shared/rbac/registry.py too) ---
+DEAL_PERMISSIONS = {
+    "crm.deal.view": "View deals",
+    "crm.deal.create": "Create deals",
+    "crm.deal.update": "Update deals",
+    "crm.deal.delete": "Delete deals",
+    "crm.deal.assign": "Assign deals to other users",
+}
+
+
 async def seed_all(
     db: AsyncSession,
     admin_email: str | None = None,
@@ -29,7 +39,7 @@ async def seed_all(
 ) -> None:
     # 1) permissions
     existing = {p.code: p for p in (await db.scalars(select(Permission))).all()}
-    for code, description in PERMISSIONS.items():
+    for code, description in {**PERMISSIONS, **DEAL_PERMISSIONS}.items():
         if code in existing:
             existing[code].description = description
         else:
@@ -58,6 +68,13 @@ async def seed_all(
     for role in standard_sales_roles:
         role.permissions = [permission for permission in role.permissions
                             if permission.code != "crm.lead.create"]
+
+    # 3b) attach Deal permissions to the standard sales roles (add-only, never revoke)
+    for role in standard_sales_roles:
+        current_codes = {p.code for p in role.permissions}
+        for code in {"crm.deal.view", "crm.deal.create", "crm.deal.update"}:
+            if code not in current_codes:
+                role.permissions.append(perms[code])
 
     # 4) first admin
     has_admin = await db.scalar(select(User.id).where(User.user_type == "admin").limit(1))
