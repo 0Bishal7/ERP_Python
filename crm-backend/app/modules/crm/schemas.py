@@ -1,74 +1,4 @@
-# import uuid
-# from datetime import datetime
 
-# from typing import Literal
-
-# from pydantic import BaseModel, ConfigDict, EmailStr, Field
-
-# LeadStatus = Literal["New", "Contacted", "Qualified", "Unqualified"]
-
-
-# class LeadFields(BaseModel):
-#     company_name: str = Field(min_length=2, max_length=180)
-#     contact_name: str = Field(min_length=2, max_length=150)
-#     email: EmailStr | None = None
-#     phone: str | None = Field(default=None, max_length=40)
-#     contact_type: str | None = Field(default=None, max_length=50)
-#     department_type: str | None = Field(default=None, max_length=80)
-#     industry: str | None = Field(default=None, max_length=100)
-#     company_level: str | None = Field(default=None, max_length=60)
-#     customer_type: str | None = Field(default=None, max_length=80)
-#     lead_source: str | None = Field(default=None, max_length=100)
-#     tender_site: str | None = Field(default=None, max_length=100)
-#     unit: str | None = Field(default=None, max_length=40)
-#     status: LeadStatus = "New"
-#     notes: str | None = Field(default=None, max_length=5000)
-
-
-# class LeadCreate(LeadFields):
-#     owner_id: uuid.UUID | None = None
-
-
-# class LeadUpdate(BaseModel):
-#     company_name: str | None = Field(default=None, min_length=2, max_length=180)
-#     contact_name: str | None = Field(default=None, min_length=2, max_length=150)
-#     email: EmailStr | None = None
-#     phone: str | None = Field(default=None, max_length=40)
-#     contact_type: str | None = Field(default=None, max_length=50)
-#     department_type: str | None = Field(default=None, max_length=80)
-#     industry: str | None = Field(default=None, max_length=100)
-#     company_level: str | None = Field(default=None, max_length=60)
-#     customer_type: str | None = Field(default=None, max_length=80)
-#     lead_source: str | None = Field(default=None, max_length=100)
-#     tender_site: str | None = Field(default=None, max_length=100)
-#     unit: str | None = Field(default=None, max_length=40)
-#     status: LeadStatus | None = None
-#     notes: str | None = Field(default=None, max_length=5000)
-#     owner_id: uuid.UUID | None = None
-
-
-# class LeadOut(LeadFields):
-#     model_config = ConfigDict(from_attributes=True)
-#     id: uuid.UUID
-#     organization_id: uuid.UUID | None
-#     owner_id: uuid.UUID
-#     owner_name: str
-#     created_by_id: uuid.UUID
-#     created_at: datetime
-#     updated_at: datetime
-
-#     @classmethod
-#     def from_lead(cls, lead):
-#         return cls.model_validate({
-#             **{key: getattr(lead, key) for key in LeadFields.model_fields},
-#             "id": lead.id,
-#             "organization_id": lead.organization_id,
-#             "owner_id": lead.owner_id,
-#             "owner_name": lead.owner.full_name,
-#             "created_by_id": lead.created_by_id,
-#             "created_at": lead.created_at,
-#             "updated_at": lead.updated_at,
-#         })
 
 import uuid
 from datetime import date, datetime
@@ -297,4 +227,142 @@ class LeadOut(LeadFields):
             "created_by_id": lead.created_by_id,
             "created_at": lead.created_at,
             "updated_at": lead.updated_at,
+        })
+
+# --- Contact (add below the Deal/Lead blocks) ---
+
+ContactType = Literal[
+    "None", "Customer", "Vendor", "Partner", "Prospect", "Other"
+]
+
+DepartmentType = Literal[
+    "None",
+    "Sales/Marketing",
+    "Accounts/Finance",
+    "Supply Chain",
+    "Tenders",
+    "Logistics",
+    "Procurement/Purchase Officer",
+    "Banking/Finance",
+    "Quality Control",
+    "Others",
+]
+
+AccountLevel = Literal["None", "A", "B", "C"]
+
+
+class ContactFields(BaseModel):
+    # --- Contact Information ---
+    first_name: str | None = Field(default=None, max_length=150)
+    last_name: str = Field(min_length=1, max_length=150)
+    customer_name: str | None = Field(default=None, max_length=180)
+
+    email: EmailStr | None = None
+    secondary_email: EmailStr | None = None
+    mobile_1: str | None = Field(default=None, max_length=40)
+    mobile_2: str | None = Field(default=None, max_length=40)
+    landline_no: str | None = Field(default=None, max_length=40)
+    landline_no_2: str | None = Field(default=None, max_length=40)
+
+    account_level: AccountLevel | None = "None"
+    contact_type: ContactType | None = "None"
+    lead_source: str | None = Field(default=None, max_length=100)
+    title: str | None = Field(default=None, max_length=150)
+    department_type: DepartmentType | None = "None"
+
+    gupshup_whatsapp_opt_in: bool = False
+
+    # --- Mailing Address ---
+    mailing_country_region: str | None = Field(default="India", max_length=100)
+    mailing_flat_no: str | None = Field(default=None, max_length=255)
+    mailing_street_address: str | None = Field(default=None, max_length=255)
+    mailing_city: str | None = Field(default=None, max_length=100)
+    mailing_state_province: str | None = Field(default=None, max_length=100)
+    mailing_zip_postal_code: str | None = Field(default=None, max_length=20)
+    mailing_latitude: str | None = Field(default=None, max_length=50)
+    mailing_longitude: str | None = Field(default=None, max_length=50)
+
+    # --- Other Address ---
+    other_country_region: str | None = Field(default=None, max_length=100)
+    other_flat_no: str | None = Field(default=None, max_length=255)
+    other_street_address: str | None = Field(default=None, max_length=255)
+    other_city: str | None = Field(default=None, max_length=100)
+    other_state_province: str | None = Field(default=None, max_length=100)
+    other_zip_postal_code: str | None = Field(default=None, max_length=20)
+    other_latitude: str | None = Field(default=None, max_length=50)
+    other_longitude: str | None = Field(default=None, max_length=50)
+
+    # --- Description Information ---
+    description: str | None = Field(default=None, max_length=5000)
+
+
+class ContactCreate(ContactFields):
+    owner_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+    deal_id: uuid.UUID | None = None
+
+
+class ContactUpdate(BaseModel):
+    first_name: str | None = Field(default=None, max_length=150)
+    last_name: str | None = Field(default=None, min_length=1, max_length=150)
+    customer_name: str | None = Field(default=None, max_length=180)
+    email: EmailStr | None = None
+    secondary_email: EmailStr | None = None
+    mobile_1: str | None = Field(default=None, max_length=40)
+    mobile_2: str | None = Field(default=None, max_length=40)
+    landline_no: str | None = Field(default=None, max_length=40)
+    landline_no_2: str | None = Field(default=None, max_length=40)
+    account_level: AccountLevel | None = None
+    contact_type: ContactType | None = None
+    lead_source: str | None = Field(default=None, max_length=100)
+    title: str | None = Field(default=None, max_length=150)
+    department_type: DepartmentType | None = None
+    gupshup_whatsapp_opt_in: bool | None = None
+    mailing_country_region: str | None = Field(default=None, max_length=100)
+    mailing_flat_no: str | None = Field(default=None, max_length=255)
+    mailing_street_address: str | None = Field(default=None, max_length=255)
+    mailing_city: str | None = Field(default=None, max_length=100)
+    mailing_state_province: str | None = Field(default=None, max_length=100)
+    mailing_zip_postal_code: str | None = Field(default=None, max_length=20)
+    mailing_latitude: str | None = Field(default=None, max_length=50)
+    mailing_longitude: str | None = Field(default=None, max_length=50)
+    other_country_region: str | None = Field(default=None, max_length=100)
+    other_flat_no: str | None = Field(default=None, max_length=255)
+    other_street_address: str | None = Field(default=None, max_length=255)
+    other_city: str | None = Field(default=None, max_length=100)
+    other_state_province: str | None = Field(default=None, max_length=100)
+    other_zip_postal_code: str | None = Field(default=None, max_length=20)
+    other_latitude: str | None = Field(default=None, max_length=50)
+    other_longitude: str | None = Field(default=None, max_length=50)
+    description: str | None = Field(default=None, max_length=5000)
+    owner_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+    deal_id: uuid.UUID | None = None
+
+
+class ContactOut(ContactFields):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    organization_id: uuid.UUID | None
+    owner_id: uuid.UUID
+    owner_name: str
+    created_by_id: uuid.UUID
+    lead_id: uuid.UUID | None
+    deal_id: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_contact(cls, contact):
+        return cls.model_validate({
+            **{key: getattr(contact, key) for key in ContactFields.model_fields},
+            "id": contact.id,
+            "organization_id": contact.organization_id,
+            "owner_id": contact.owner_id,
+            "owner_name": contact.owner.full_name,
+            "created_by_id": contact.created_by_id,
+            "lead_id": contact.lead_id,
+            "deal_id": contact.deal_id,
+            "created_at": contact.created_at,
+            "updated_at": contact.updated_at,
         })

@@ -149,3 +149,83 @@ class Deal(Base, TimestampMixin):
     # Relations
     owner = relationship("User", foreign_keys=[owner_id], lazy="joined")
     lead = relationship("Lead", foreign_keys=[lead_id], lazy="joined")
+
+class Contact(Base, TimestampMixin):
+    """A person/contact record (mirrors Zoho CRM Contacts module)."""
+
+    __tablename__ = "crm_contacts"
+    __table_args__ = (
+        Index("ix_crm_contacts_org_type", "organization_id", "contact_type"),
+        Index("ix_crm_contacts_org_dept", "organization_id", "department_type"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+    # --- Contact Information ---
+    first_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    last_name: Mapped[str] = mapped_column(String(150), index=True)  # required, like Zoho
+    customer_name: Mapped[str | None] = mapped_column(String(180), nullable=True, index=True)
+
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    secondary_email: Mapped[str | None] = mapped_column(String(255), nullable=True)  # Description Info section in screenshot
+    mobile_1: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    mobile_2: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    landline_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    landline_no_2: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    account_level: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    contact_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    lead_source: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    department_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+    gupshup_whatsapp_opt_in: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+
+    # --- Address Information: Mailing Address ---
+    mailing_country_region: Mapped[str | None] = mapped_column(String(100), nullable=True, default="India")
+    mailing_flat_no: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mailing_street_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mailing_city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mailing_state_province: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mailing_zip_postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    mailing_latitude: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    mailing_longitude: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+    # --- Address Information: Other Address ---
+    other_country_region: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    other_flat_no: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    other_street_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    other_city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    other_state_province: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    other_zip_postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    other_latitude: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    other_longitude: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+    # --- Description Information ---
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # --- Ownership / Auditing ---
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_by_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+    # Optional links to existing CRM records (consistent with your Lead/Deal flow)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("crm_leads.id", ondelete="SET NULL"), nullable=True
+    )
+    deal_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("crm_deals.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # --- Relationships ---
+    owner = relationship("User", foreign_keys=[owner_id], lazy="joined")
+    lead = relationship("Lead", foreign_keys=[lead_id], lazy="joined")
+    deal = relationship("Deal", foreign_keys=[deal_id], lazy="joined")
