@@ -30,6 +30,24 @@
 #     "crm.deal.assign": "Assign deals to other users",
 # }
 
+# # --- Customer Permissions ---
+# CUSTOMER_PERMISSIONS = {
+#     "crm.customer.view": "View customers",
+#     "crm.customer.create": "Create customers",
+#     "crm.customer.update": "Update customers",
+#     "crm.customer.delete": "Delete customers",
+#     "crm.customer.assign": "Assign customers to other users",
+# }
+
+# # --- Quote Permissions ---
+# QUOTE_PERMISSIONS = {
+#     "crm.quote.view": "View quotes",
+#     "crm.quote.create": "Create quotes",
+#     "crm.quote.update": "Update quotes",
+#     "crm.quote.delete": "Delete quotes",
+#     "crm.quote.assign": "Assign quotes to other users",
+# }
+
 
 # async def seed_all(
 #     db: AsyncSession,
@@ -39,7 +57,13 @@
 # ) -> None:
 #     # 1) permissions
 #     existing = {p.code: p for p in (await db.scalars(select(Permission))).all()}
-#     for code, description in {**PERMISSIONS, **DEAL_PERMISSIONS}.items():
+#     all_permissions = {
+#         **PERMISSIONS,
+#         **DEAL_PERMISSIONS,
+#         **CUSTOMER_PERMISSIONS,
+#         **QUOTE_PERMISSIONS,
+#     }
+#     for code, description in all_permissions.items():
 #         if code in existing:
 #             existing[code].description = description
 #         else:
@@ -59,6 +83,7 @@
 #         if name not in role_names:
 #             db.add(Role(name=name, description=description, is_system=True,
 #                         permissions=[perms[c] for c in codes]))
+
 #     # Keep the standard broad sales bundles from granting lead creation implicitly.
 #     # Admins grant that action through the dedicated Lead Creator role (or another
 #     # explicitly configured role) to the users who should have it.
@@ -73,6 +98,20 @@
 #     for role in standard_sales_roles:
 #         current_codes = {p.code for p in role.permissions}
 #         for code in {"crm.deal.view", "crm.deal.create", "crm.deal.update"}:
+#             if code not in current_codes:
+#                 role.permissions.append(perms[code])
+
+#     # 3c) attach Customer permissions to the standard sales roles (add-only, never revoke)
+#     for role in standard_sales_roles:
+#         current_codes = {p.code for p in role.permissions}
+#         for code in {"crm.customer.view", "crm.customer.create", "crm.customer.update"}:
+#             if code not in current_codes:
+#                 role.permissions.append(perms[code])
+
+#     # 3d) attach Quote permissions to the standard sales roles (add-only, never revoke)
+#     for role in standard_sales_roles:
+#         current_codes = {p.code for p in role.permissions}
+#         for code in {"crm.quote.view", "crm.quote.create", "crm.quote.update"}:
 #             if code not in current_codes:
 #                 role.permissions.append(perms[code])
 
@@ -146,6 +185,24 @@ CUSTOMER_PERMISSIONS = {
     "crm.customer.assign": "Assign customers to other users",
 }
 
+# --- Quote Permissions ---
+QUOTE_PERMISSIONS = {
+    "crm.quote.view": "View quotes",
+    "crm.quote.create": "Create quotes",
+    "crm.quote.update": "Update quotes",
+    "crm.quote.delete": "Delete quotes",
+    "crm.quote.assign": "Assign quotes to other users",
+}
+
+# --- Sales Order Permissions ---
+SALES_ORDER_PERMISSIONS = {
+    "crm.sales_order.view": "View sales orders",
+    "crm.sales_order.create": "Create sales orders",
+    "crm.sales_order.update": "Update sales orders",
+    "crm.sales_order.delete": "Delete sales orders",
+    "crm.sales_order.assign": "Assign sales orders to other users",
+}
+
 
 async def seed_all(
     db: AsyncSession,
@@ -155,7 +212,13 @@ async def seed_all(
 ) -> None:
     # 1) permissions
     existing = {p.code: p for p in (await db.scalars(select(Permission))).all()}
-    all_permissions = {**PERMISSIONS, **DEAL_PERMISSIONS, **CUSTOMER_PERMISSIONS}
+    all_permissions = {
+        **PERMISSIONS,
+        **DEAL_PERMISSIONS,
+        **CUSTOMER_PERMISSIONS,
+        **QUOTE_PERMISSIONS,
+        **SALES_ORDER_PERMISSIONS,
+    }
     for code, description in all_permissions.items():
         if code in existing:
             existing[code].description = description
@@ -198,6 +261,20 @@ async def seed_all(
     for role in standard_sales_roles:
         current_codes = {p.code for p in role.permissions}
         for code in {"crm.customer.view", "crm.customer.create", "crm.customer.update"}:
+            if code not in current_codes:
+                role.permissions.append(perms[code])
+
+    # 3d) attach Quote permissions to the standard sales roles (add-only, never revoke)
+    for role in standard_sales_roles:
+        current_codes = {p.code for p in role.permissions}
+        for code in {"crm.quote.view", "crm.quote.create", "crm.quote.update"}:
+            if code not in current_codes:
+                role.permissions.append(perms[code])
+
+    # 3e) attach Sales Order permissions to the standard sales roles (add-only, never revoke)
+    for role in standard_sales_roles:
+        current_codes = {p.code for p in role.permissions}
+        for code in {"crm.sales_order.view", "crm.sales_order.create", "crm.sales_order.update"}:
             if code not in current_codes:
                 role.permissions.append(perms[code])
 
