@@ -19,3 +19,5 @@ class MeOut(BaseModel):
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(max_length=128)
     new_password: str = Field(max_length=128)
+
+ 
