@@ -159,7 +159,11 @@ async def create_user(db: AsyncSession, actor: Principal, data: UserCreate, ip: 
         must_change_password=data.must_change_password,
         password_changed_at=utcnow(),
         roles=roles,
+        ip_address=ip,
     )
+    if ip:
+        await user.resolve_location_from_ip()
+
     db.add(user)
     await db.flush()
     audit.record(

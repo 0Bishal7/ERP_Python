@@ -146,6 +146,8 @@ class UserOut(BaseModel):
     department: DepartmentOut | None
     roles: list[RoleBrief]
     last_login_at: datetime | None
+    ip_address: str | None = None
+    location: str | None = None
 
 
 class UserCreate(BaseModel):

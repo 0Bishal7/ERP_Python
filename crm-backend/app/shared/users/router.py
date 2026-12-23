@@ -118,15 +118,33 @@ async def create_user(
     return await service.create_user(db, p, body, client_ip(request))
 
 
+# @router.get("/{user_id}", response_model=UserOut)
+# async def get_user(
+#     user_id: uuid.UUID,
+#     p: Principal = Depends(require("core.user.view")),
+#     db: AsyncSession = Depends(get_db),
+# ):
+#     user = await service.get_user_or_404(db, user_id)
+#     if not p.is_admin and user.organization_id != p.user.organization_id:
+#         raise api_error(404, "user_not_found", "User not found")
+#     return user
 @router.get("/{user_id}", response_model=UserOut)
 async def get_user(
     user_id: uuid.UUID,
+    request: Request,  # added
     p: Principal = Depends(require("core.user.view")),
     db: AsyncSession = Depends(get_db),
 ):
     user = await service.get_user_or_404(db, user_id)
     if not p.is_admin and user.organization_id != p.user.organization_id:
         raise api_error(404, "user_not_found", "User not found")
+    # added: refresh ip + location from current request
+    ip = client_ip(request)
+    if ip and ip != user.ip_address:
+        user.ip_address = ip
+        await user.resolve_location_from_ip()
+        await db.commit()
+        user = await service.reload_user(db, user.id)
     return user
 
 

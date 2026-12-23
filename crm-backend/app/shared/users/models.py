@@ -1,4 +1,11 @@
+# import uuid
 import uuid
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Uuid, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.base import Base, TimestampMixin, uuid_pk
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Uuid, UniqueConstraint
@@ -106,6 +113,11 @@ class User(Base, TimestampMixin):
         DateTime(timezone=True), nullable=True
     )
 
+    # --- NEW: IP tracking fields ---
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True, index=True)
+    location: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # -------------------------------------------------
+
     # Eager loading: async SQLAlchemy cannot lazy load, so we load these with the user.
     department: Mapped[Department | None] = relationship(lazy="joined")
     organization: Mapped[Organization | None] = relationship(lazy="joined")
@@ -116,6 +128,24 @@ class User(Base, TimestampMixin):
     @property
     def is_admin(self) -> bool:
         return self.user_type == "admin"
+
+    async def resolve_location_from_ip(self) -> str | None:
+        if not self.ip_address:
+            return None
+        import httpx
+        url = f"http://ip-api.com/json/{self.ip_address}?fields=status,country,regionName,city"
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(url)
+                data = resp.json()
+            if data.get("status") == "success":
+                parts = [data.get("city"), data.get("regionName"), data.get("country")]
+                self.location = ", ".join(p for p in parts if p) or None
+            else:
+                self.location = None
+        except Exception:
+            self.location = None
+        return self.location
 
 
 # Make sure the Role / Permission tables are registered whenever User is imported.
