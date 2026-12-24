@@ -10,8 +10,9 @@ from app.core.schemas import Page
 from app.shared.audit import service as audit
 from app.shared.auth.dependencies import client_ip, require, require_admin
 from app.shared.auth.principal import Principal
+from app.shared.auth.schemas import LoginHistoryOut
 from app.shared.users import service
-from app.shared.users.models import Department, Organization
+from app.shared.users.models import Department, LoginHistory, Organization
 from app.shared.users.schemas import (
     DepartmentCreate,
     DepartmentOut,
@@ -131,21 +132,32 @@ async def create_user(
 @router.get("/{user_id}", response_model=UserOut)
 async def get_user(
     user_id: uuid.UUID,
-    request: Request,  # added
     p: Principal = Depends(require("core.user.view")),
     db: AsyncSession = Depends(get_db),
 ):
     user = await service.get_user_or_404(db, user_id)
     if not p.is_admin and user.organization_id != p.user.organization_id:
         raise api_error(404, "user_not_found", "User not found")
-    # added: refresh ip + location from current request
-    ip = client_ip(request)
-    if ip and ip != user.ip_address:
-        user.ip_address = ip
-        await user.resolve_location_from_ip()
-        await db.commit()
-        user = await service.reload_user(db, user.id)
     return user
+
+
+@router.get("/{user_id}/login-history", response_model=list[LoginHistoryOut])
+async def user_login_history(
+    user_id: uuid.UUID,
+    limit: int = Query(50, ge=1, le=200),
+    p: Principal = Depends(require("core.user.view")),
+    db: AsyncSession = Depends(get_db),
+):
+    user = await service.get_user_or_404(db, user_id)
+    if not p.is_admin and user.organization_id != p.user.organization_id:
+        raise api_error(404, "user_not_found", "User not found")
+    rows = await db.scalars(
+        select(LoginHistory)
+        .where(LoginHistory.user_id == user_id)
+        .order_by(LoginHistory.logged_in_at.desc())
+        .limit(limit)
+    )
+    return [LoginHistoryOut.model_validate(row) for row in rows.all()]
 
 
 @router.patch("/{user_id}", response_model=UserOut)

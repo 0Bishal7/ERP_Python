@@ -13,6 +13,19 @@ async def test_login_and_me(client):
     assert "crm.quote.approve_rate" in body["permissions"]
 
 
+async def test_login_history_keeps_previous_logins(client):
+    await login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    csrf_token = (await client.get(f"{API}/auth/me")).json()["csrf_token"]
+    await client.post(f"{API}/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    await login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+    r = await client.get(f"{API}/auth/login-history")
+
+    assert r.status_code == 200
+    assert len(r.json()) == 2
+    assert r.json()[0]["logged_in_at"] >= r.json()[1]["logged_in_at"]
+
+
 async def test_me_requires_login(client):
     r = await client.get(f"{API}/auth/me")
     assert r.status_code == 401

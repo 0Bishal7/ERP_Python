@@ -172,7 +172,7 @@ from app.core.security import (
 from app.core.utils import ensure_utc, utcnow
 from app.shared.audit import service as audit
 from app.shared.auth.models import AuthSession
-from app.shared.users.models import User
+from app.shared.users.models import LoginHistory, User
 
 settings = get_settings()
 
@@ -239,6 +239,15 @@ async def login(
         user_agent=(user_agent or "")[:255] or None,
     )
     db.add(session)
+    db.add(
+        LoginHistory(
+            user_id=user.id,
+            logged_in_at=now,
+            ip_address=ip,
+            location=user.location,
+            user_agent=(user_agent or "")[:255] or None,
+        )
+    )
     audit.record(db, action="auth.login", user_id=user.id, ip=ip)
     await db.commit()
     return user, raw_token, session
