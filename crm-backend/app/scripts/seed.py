@@ -160,7 +160,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password, password_problems
-from app.core.utils import utcnow
+from app.core.utils import now_ist
 from app.shared.rbac.defaults import DEFAULT_DEPARTMENTS, DEFAULT_ROLES
 from app.shared.rbac.models import Permission, Role
 from app.shared.rbac.registry import PERMISSIONS, module_of
@@ -289,7 +289,7 @@ async def seed_all(
             db.add(User(
                 email=admin_email.strip().lower(), full_name=admin_name,
                 password_hash=hash_password(admin_password), user_type="admin",
-                password_changed_at=utcnow(),
+                password_changed_at=now_ist(),
             ))
             print(f"Created first admin: {admin_email}")
         else:

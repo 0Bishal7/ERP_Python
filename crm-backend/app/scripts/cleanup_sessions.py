@@ -8,12 +8,12 @@ from datetime import timedelta
 from sqlalchemy import delete, or_
 
 from app.core.database import SessionLocal
-from app.core.utils import utcnow
+from app.core.utils import now_ist
 from app.shared.auth.models import AuthSession
 
 
 async def main() -> None:
-    cutoff = utcnow() - timedelta(days=7)
+    cutoff = now_ist() - timedelta(days=7)
     async with SessionLocal() as db:
         result = await db.execute(
             delete(AuthSession).where(

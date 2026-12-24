@@ -20,3 +20,20 @@ See [the backend architecture](docs/ARCHITECTURE.md) for module boundaries, depe
 
 alembic revision --autogenerate -m "initial schema"
 alembic upgrade head
+
+## Login timestamps
+
+Login timestamps are stored as timezone-aware UTC values. To display them in
+India Standard Time directly in PostgreSQL, query the `login_history_india`
+view:
+
+```sql
+SELECT * FROM login_history_india ORDER BY logged_in_at DESC;
+```
+
+For all new pgAdmin connections, the database role can use India Standard Time
+as its display timezone:
+
+```sql
+ALTER ROLE neondb_owner SET timezone TO 'Asia/Kolkata';
+```

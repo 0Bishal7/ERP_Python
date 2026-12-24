@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.utils import ensure_utc, utcnow
+from app.core.utils import ensure_ist, now_ist
 from app.shared.auth import service
 from app.shared.auth.dependencies import client_ip, get_principal
 from app.shared.auth.principal import Principal
@@ -36,7 +36,7 @@ async def login(
     user, raw_token, session = await service.login(
         db, body.email, body.password, client_ip(request), request.headers.get("user-agent")
     )
-    max_age = int((ensure_utc(session.expires_at) - utcnow()).total_seconds())
+    max_age = int((ensure_ist(session.expires_at) - now_ist()).total_seconds())
     response.set_cookie(
         key=settings.cookie_name,
         value=raw_token,

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import api_error
 from app.core.security import ahash_password, password_problems
-from app.core.utils import utcnow
+from app.core.utils import now_ist
 from app.shared.audit import service as audit
 from app.shared.auth.principal import Principal
 from app.shared.auth.service import revoke_all_sessions
@@ -157,7 +157,7 @@ async def create_user(db: AsyncSession, actor: Principal, data: UserCreate, ip: 
         department_id=data.department_id,
         manager_id=data.manager_id,
         must_change_password=data.must_change_password,
-        password_changed_at=utcnow(),
+        password_changed_at=now_ist(),
         roles=roles,
     )
 
@@ -260,7 +260,7 @@ async def reset_password(
         raise api_error(422, "weak_password", "Password is too weak", problems)
 
     user.password_hash = await ahash_password(new_password)
-    user.password_changed_at = utcnow()
+    user.password_changed_at = now_ist()
     user.must_change_password = must_change
     user.failed_login_attempts = 0
     user.locked_until = None

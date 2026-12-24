@@ -169,7 +169,7 @@ from app.core.security import (
     new_token,
     password_problems,
 )
-from app.core.utils import ensure_utc, utcnow
+from app.core.utils import ensure_ist, now_ist
 from app.shared.audit import service as audit
 from app.shared.auth.models import AuthSession
 from app.shared.users.models import LoginHistory, User
@@ -184,7 +184,7 @@ async def login(
 ) -> tuple[User, str, AuthSession]:
     """Check credentials, create a session. Returns (user, raw_token, session)."""
     email = email.strip().lower()
-    now = utcnow()
+    now = now_ist()
     user = await db.scalar(select(User).where(User.email == email))
 
     if user is None:
@@ -193,7 +193,7 @@ async def login(
         await db.commit()
         raise api_error(401, *_INVALID)
 
-    locked_until = ensure_utc(user.locked_until)
+    locked_until = ensure_ist(user.locked_until)
     if locked_until and locked_until > now:
         audit.record(db, action="auth.login_blocked", user_id=user.id, ip=ip)
         await db.commit()
@@ -260,10 +260,10 @@ async def load_session(db: AsyncSession, raw_token: str) -> AuthSession | None:
     )
     if session is None or session.revoked_at is not None:
         return None
-    now = utcnow()
-    if ensure_utc(session.expires_at) <= now:
+    now = now_ist()
+    if ensure_ist(session.expires_at) <= now:
         return None
-    idle_limit = ensure_utc(session.last_seen_at) + timedelta(minutes=settings.session_idle_minutes)
+    idle_limit = ensure_ist(session.last_seen_at) + timedelta(minutes=settings.session_idle_minutes)
     if idle_limit <= now:
         return None
     return session
@@ -271,14 +271,14 @@ async def load_session(db: AsyncSession, raw_token: str) -> AuthSession | None:
 
 async def touch_session(db: AsyncSession, session: AuthSession) -> None:
     """Slide the idle timeout, at most once a minute to avoid a write on every request."""
-    now = utcnow()
-    if now - ensure_utc(session.last_seen_at) > timedelta(seconds=60):
+    now = now_ist()
+    if now - ensure_ist(session.last_seen_at) > timedelta(seconds=60):
         session.last_seen_at = now
         await db.commit()
 
 
 async def revoke_session(db: AsyncSession, session: AuthSession, ip: str | None) -> None:
-    session.revoked_at = utcnow()
+    session.revoked_at = now_ist()
     audit.record(db, action="auth.logout", user_id=session.user_id, ip=ip)
     await db.commit()
 
@@ -290,7 +290,7 @@ async def revoke_all_sessions(
     stmt = (
         update(AuthSession)
         .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
-        .values(revoked_at=utcnow())
+        .values(revoked_at=now_ist())
     )
     if except_session_id:
         stmt = stmt.where(AuthSession.id != except_session_id)
@@ -316,7 +316,7 @@ async def change_password(
         raise api_error(422, "same_password", "New password must be different")
 
     user.password_hash = await ahash_password(new_password)
-    user.password_changed_at = utcnow()
+    user.password_changed_at = now_ist()
     user.must_change_password = False
     await revoke_all_sessions(db, user.id, except_session_id=session.id)
     audit.record(db, action="auth.password_changed", user_id=user.id, ip=ip)
