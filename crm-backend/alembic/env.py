@@ -19,7 +19,7 @@ target_metadata = Base.metadata
 def _url_and_args() -> tuple[str, dict]:
     s = get_settings()
     # Prefer the direct (non-pooled) Neon connection for migrations.
-    return to_async_url(s.database_url_direct or s.database_url)
+    return to_async_url(s.database_url_direct or s.database_url, s.app_timezone)
 
 
 def run_migrations_offline() -> None:

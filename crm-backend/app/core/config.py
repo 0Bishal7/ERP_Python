@@ -8,6 +8,7 @@ class Settings(BaseSettings):
 
     app_name: str = "CRM Backend"
     environment: str = "local"  # local | staging | production
+    app_timezone: str = "Asia/Kolkata"
 
     # Neon PostgreSQL
     database_url: str  # pooled connection string (used by the app)
